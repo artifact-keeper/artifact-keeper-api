@@ -27,7 +27,7 @@ info:
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
-  version: 1.13.0
+  version: 1.12.7
 servers:
 - url: /
   description: Current server
@@ -2697,8 +2697,6 @@ paths:
                 $ref: '#/components/schemas/ReindexResponse'
         '401':
           description: Admin privileges required
-        '409':
-          description: A full reindex is already running
         '500':
           description: Internal server error
       security:
@@ -2829,9 +2827,7 @@ paths:
       summary: Trigger a full reindex of all artifacts and repositories in OpenSearch.
       description: 'The reindex runs asynchronously in the background. The endpoint returns
 
-        immediately with a confirmation that the task was started, or 409 while
-
-        another full reindex runs on any replica (#6404).'
+        immediately with a confirmation that the task was started.'
       operationId: trigger_search_reindex
       responses:
         '200':
@@ -2840,8 +2836,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SearchReindexResponse'
-        '409':
-          description: A full reindex is already running
         '500':
           description: Search engine is not configured
   /api/v1/admin/security/artifact/{artifact_id}/accessible-users:
@@ -2967,54 +2961,6 @@ paths:
                 $ref: '#/components/schemas/BlastRadiusResponse'
         '400':
           description: Invalid parameter
-        '403':
-          description: Admin privileges required
-      security:
-      - bearer_auth: []
-  /api/v1/admin/security/conda-alias-map:
-    get:
-      tags:
-      - admin
-      summary: 'Is a conda -> PyPI mapping loaded, how large and how old is it, and did
-
-        the last load fail (#5178)? Instance-wide, so repository-scoped tokens
-
-        are refused like the other admin security reports.'
-      operationId: get_conda_alias_map_status
-      responses:
-        '200':
-          description: Conda -> PyPI alias map state
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AliasMapStatus'
-        '401':
-          description: Authentication required
-        '403':
-          description: Admin privileges required
-      security:
-      - bearer_auth: []
-  /api/v1/admin/security/conda-alias-map/reload:
-    post:
-      tags:
-      - admin
-      summary: 'Reload the configured mapping in place, without a restart. With
-
-        `AK_CONDA_PYPI_ALIAS_MAP_URL` set this fetches the URL, otherwise it
-
-        re-reads `AK_CONDA_PYPI_ALIAS_MAP`; a failed attempt keeps the last good
-
-        map and is reported by [`get_conda_alias_map_status`].'
-      operationId: reload_conda_alias_map
-      responses:
-        '200':
-          description: Conda -> PyPI alias map state after the reload
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AliasMapStatus'
-        '401':
-          description: Authentication required
         '403':
           description: Admin privileges required
       security:
@@ -3284,34 +3230,6 @@ paths:
           description: Authentication required
         '403':
           description: Admin privileges required, or a repository-scoped token
-      security:
-      - bearer_auth: []
-  /api/v1/admin/security/vuln-db:
-    get:
-      tags:
-      - admin
-      summary: 'Each scanner engine''s vulnerability database: version, build time, age and
-
-        whether it is past `SCAN_VULN_DB_MAX_AGE_HOURS` (#5177).'
-      description: 'Report only: a stale database never changes a scan verdict, quarantine
-
-        decision or grade (`affects_verdicts` is always `false`). The report is
-
-        computed from cheap probes and reused for 60 seconds, so polling this route
-
-        does not run a scanner.'
-      operationId: get_vuln_db_status
-      responses:
-        '200':
-          description: Vulnerability-database age per scanner engine
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/VulnDbStatusReport'
-        '401':
-          description: Authentication required
-        '403':
-          description: Admin privileges required
       security:
       - bearer_auth: []
   /api/v1/admin/settings:
@@ -5582,12 +5500,7 @@ paths:
               $ref: '#/components/schemas/RefreshTokenRequest'
       responses:
         '200':
-          description: Logout successful, auth cookies cleared. `end_session_url` is set when the browser should also be sent
-            to the OIDC provider to end its session (#6505).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LogoutResponse'
+          description: Logout successful, auth cookies cleared
   /api/v1/auth/me:
     get:
       tags:
@@ -6356,38 +6269,6 @@ paths:
           description: The token lacks write:artifacts
       security:
       - bearer_auth: []
-  /api/v1/builds/delete:
-    post:
-      tags:
-      - builds
-      summary: Delete several build records (POST /api/v1/builds/delete)
-      description: 'Each id is deleted when the caller created it or is an administrator
-
-        with an unrestricted credential, an unknown or foreign id is reported in `failed` and does not stop the
-
-        others. Only the records go, the artifacts in repositories stay'
-      operationId: delete_builds
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DeleteBuildsRequest'
-        required: true
-      responses:
-        '200':
-          description: Per-id result
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DeleteBuildsResponse'
-        '400':
-          description: No ids, or more than 100 distinct ids, duplicates are dropped before the count
-        '401':
-          description: Authentication required
-        '403':
-          description: The token lacks delete:artifacts
-      security:
-      - bearer_auth: []
   /api/v1/builds/diff:
     get:
       tags:
@@ -6474,36 +6355,7 @@ paths:
         '401':
           description: Authentication required
         '403':
-          description: Caller is neither the build's creator nor an administrator with an unrestricted credential, or the
-            token lacks write:artifacts
-        '404':
-          description: Build not found
-      security:
-      - bearer_auth: []
-    delete:
-      tags:
-      - builds
-      summary: Delete a build record (DELETE /api/v1/builds/:id)
-      description: 'Only the record and its attached artifact list are deleted, the artifacts
-
-        in repositories stay'
-      operationId: delete_build
-      parameters:
-      - name: id
-        in: path
-        description: Build ID
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        '204':
-          description: Build deleted
-        '401':
-          description: Authentication required
-        '403':
-          description: Caller is neither the build's creator nor an administrator with an unrestricted credential, or the
-            token lacks delete:artifacts
+          description: Caller is neither the build's creator nor an administrator, or the token lacks write:artifacts
         '404':
           description: Build not found
       security:
@@ -6538,8 +6390,7 @@ paths:
         '401':
           description: Authentication required
         '403':
-          description: Caller is neither the build's creator nor an administrator with an unrestricted credential, or the
-            token lacks write:artifacts
+          description: Caller is neither the build's creator nor an administrator, or the token lacks write:artifacts
         '404':
           description: Build not found
       security:
@@ -6760,207 +6611,6 @@ paths:
                 $ref: '#/components/schemas/ManifestValidationReport'
         '403':
           description: Admin access required
-      security:
-      - bearer_auth: []
-  /api/v1/conda/{key}/warm:
-    get:
-      tags:
-      - conda
-      summary: Recent warm jobs of a repository, newest first.
-      operationId: list_warms
-      parameters:
-      - name: limit
-        in: query
-        description: Page size (1-100, default 20).
-        required: false
-        schema:
-          type:
-          - integer
-          - 'null'
-          format: int64
-      - name: key
-        in: path
-        description: Repository key
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: Warm jobs, newest first
-          content:
-            application/json:
-              schema:
-                type: object
-        '401':
-          description: Authentication required
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '403':
-          description: Repository write permission required
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: Repository not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-      security:
-      - bearer_auth: []
-    post:
-      tags:
-      - conda
-      summary: Start warming a Remote's proxy cache from a stored environment (#4184).
-      operationId: start_warm
-      parameters:
-      - name: key
-        in: path
-        description: Conda Remote or Virtual repository key
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/StartWarmRequest'
-        required: true
-      responses:
-        '200':
-          description: A warm of this environment and platform is already active; that job
-          content:
-            application/json:
-              schema:
-                type: object
-        '202':
-          description: Warm job created and started
-          content:
-            application/json:
-              schema:
-                type: object
-        '400':
-          description: Not a conda Remote/Virtual, no Remote member, or too many packages
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '401':
-          description: Authentication required
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '403':
-          description: Repository write permission (or read on a Remote member) required
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: Repository or environment not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-      security:
-      - bearer_auth: []
-  /api/v1/conda/{key}/warm/{id}:
-    get:
-      tags:
-      - conda
-      summary: One warm job's progress, with the first items that did not warm.
-      operationId: get_warm
-      parameters:
-      - name: key
-        in: path
-        description: Repository key
-        required: true
-        schema:
-          type: string
-      - name: id
-        in: path
-        description: Warm job id
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        '200':
-          description: Warm job progress
-          content:
-            application/json:
-              schema:
-                type: object
-        '401':
-          description: Authentication required
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '403':
-          description: Repository write permission required
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: Repository or job not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-      security:
-      - bearer_auth: []
-    delete:
-      tags:
-      - conda
-      summary: Cancel an active warm job. Items already warmed stay cached.
-      operationId: cancel_warm
-      parameters:
-      - name: key
-        in: path
-        description: Repository key
-        required: true
-        schema:
-          type: string
-      - name: id
-        in: path
-        description: Warm job id
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        '204':
-          description: Cancelled
-        '401':
-          description: Authentication required
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '403':
-          description: Repository write permission required
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: Repository or job not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: The job already finished
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
       security:
       - bearer_auth: []
   /api/v1/curation/packages:
@@ -15589,11 +15239,7 @@ paths:
 
         omitted for non-admin/anonymous callers; they receive only this
 
-        repository''s own figures. On a Remote, `proxy_cache_cap_bytes` is likewise
-
-        included only for callers who could read the cap endpoint (repository
-
-        admins), so viewers do not see an admin setting (#5226).
+        repository''s own figures.
 
 
         On cloud (instance-scope) backends the dedup breakdown (`physical_bytes`,
@@ -16044,61 +15690,6 @@ paths:
           description: Authentication required
         '403':
           description: Repository admin required
-        '404':
-          description: Repository not found
-      security:
-      - bearer_auth: []
-  /api/v1/repositories/{key}/upstream-limits:
-    get:
-      tags:
-      - repositories
-      summary: Get the upstream transfer limits of a repository (#6400)
-      operationId: get_upstream_limits
-      parameters:
-      - name: key
-        in: path
-        description: Repository key
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: Current upstream limits
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UpstreamLimitsResponse'
-        '404':
-          description: Repository not found
-    put:
-      tags:
-      - repositories
-      summary: Set the upstream transfer limits of a remote (proxy) repository (#6400)
-      operationId: set_upstream_limits
-      parameters:
-      - name: key
-        in: path
-        description: Repository key
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SetUpstreamLimitsRequest'
-        required: true
-      responses:
-        '200':
-          description: Upstream limits updated
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UpstreamLimitsResponse'
-        '400':
-          description: Invalid value, or not a remote repository
-        '401':
-          description: Authentication required
         '404':
           description: Repository not found
       security:
@@ -21434,97 +21025,6 @@ components:
         updated_at:
           type: string
           format: date-time
-    AliasMapState:
-      type: string
-      description: What is answering conda -> PyPI lookups right now (#5178).
-      enum:
-      - built_in_only
-      - loaded
-      - stale
-    AliasMapStatus:
-      type: object
-      description: '`GET /api/v1/admin/security/conda-alias-map`, the map''s state as an
-
-        operator sees it (#5178).
-
-
-        This is report only: a missing, bad or stale mapping never changes a scan
-
-        verdict. The unmapped coverage it causes still degrades the scan to
-
-        `partial`, rather than rendering an unexamined package as clean.'
-      required:
-      - checked_at
-      - state
-      - stale
-      - loaded_entries
-      - rejected_entries
-      - builtin_fallback
-      properties:
-        age_seconds:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          description: '`checked_at - fetched_at`, clamped at zero. `None` when built-in only.'
-        builtin_fallback:
-          type: boolean
-          description: Whether the vendored table still answers for names the map lacks.
-        checked_at:
-          type: string
-          format: date-time
-        fetched_at:
-          type:
-          - string
-          - 'null'
-          format: date-time
-          description: '`fetched_at` from the mapping''s provenance, not the load time.'
-        last_attempt_at:
-          type:
-          - string
-          - 'null'
-          format: date-time
-          description: Time of the last attempted load or refresh.
-        last_error:
-          type:
-          - string
-          - 'null'
-          description: Last failed load or refresh, visible outside the logs.
-        last_success_at:
-          type:
-          - string
-          - 'null'
-          format: date-time
-          description: Last successful load time, including startup.
-        loaded_entries:
-          type: integer
-          description: Entries from the loaded mapping, excluding the vendored table.
-          minimum: 0
-        max_age_seconds:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          description: Configured limit in seconds, `None` when the check is off.
-        refresh_url:
-          type:
-          - string
-          - 'null'
-          description: Configured refresh URL, when URL refresh is on.
-        rejected_entries:
-          type: integer
-          description: Entries or values in the source document that could not be used.
-          minimum: 0
-        source:
-          type:
-          - string
-          - 'null'
-          description: '`source` from the mapping''s provenance, or `None` when built-in only.'
-        stale:
-          type: boolean
-          description: True only when a limit is set and the loaded map is past it.
-        state:
-          $ref: '#/components/schemas/AliasMapState'
     AllowlistEntry:
       type: object
       description: One allowlist entry, as stored and as exchanged over the API.
@@ -21893,6 +21393,8 @@ components:
       type: object
       required:
       - artifact_id
+      - health_score
+      - health_grade
       - total_issues
       - critical_issues
       - checks_passed
@@ -21916,19 +21418,10 @@ components:
           type: integer
           format: int32
         health_grade:
-          type:
-          - string
-          - 'null'
+          type: string
         health_score:
-          type:
-          - integer
-          - 'null'
+          type: integer
           format: int32
-          description: '`null` when the artifact is unrated: no security, license, quality
-
-            or metadata score exists for it (a generic file that has not been
-
-            scanned, #5656).'
         last_checked_at:
           type:
           - string
@@ -26892,19 +26385,6 @@ components:
           description: 'Custom Version field for Debian/APT Release files.
 
             Stored in `repository_config` under `apt_release_version`.'
-        composer_upstream_search:
-          type:
-          - boolean
-          - 'null'
-          description: 'Composer Remote repositories only (#6332): forward `search.json` to the
-
-            upstream and merge its hits after the cached ones. Off by default, so no
-
-            search term leaves the instance unless an administrator turns it on for
-
-            this Remote. Stored in `repository_config` under
-
-            `composer_upstream_search`. Refused (400) on any other repository.'
         curation_allow_unverified:
           type:
           - boolean
@@ -27008,35 +26488,6 @@ components:
           - string
           - 'null'
           description: Custom format key for WASM plugin format handlers (e.g. "rpm-custom").
-        generic_forwarded_query_params:
-          type:
-          - array
-          - 'null'
-          items:
-            type: string
-          description: 'Generic Remote repositories only (#6563): the query parameter names
-
-            forwarded to the upstream on a download, e.g. `["mode", "include"]` so
-
-            `dl/?mode=json` reaches `https://go.dev/dl/?mode=json`. Each forwarded
-
-            variant is cached on its own, so name only parameters with a small
-
-            fixed set of values. Off by default (no query is forwarded); an empty
-
-            list turns it off again. Matching is exact and case-sensitive. Names
-
-            are 1 to 64 characters of `[A-Za-z0-9._-]`, at most 16; credentials
-
-            and the route''s own parameters (`ticket`, `version`, `token`,
-
-            `access_token`, `api_key`, `apikey`, `key`, `auth`, `password`, `sig`,
-
-            `signature`, `sv`, `se`, `sp`, `X-Amz-*`, `X-Goog-*`) are refused.
-
-            Stored in `repository_config` under `generic_forwarded_query_params`.
-
-            Refused (400) on any other repository.'
         index_upstream_url:
           type:
           - string
@@ -27336,13 +26787,9 @@ components:
 
             to a lower-priority member while a higher-priority one is unavailable
 
-            (#5810), and whether a Maven `maven-metadata.xml` merge missing an
+            (#5810); see `UpdateRepositoryRequest.virtual_member_fallback`.
 
-            unavailable member answers `503` instead of a partial merge (#5777);
-
-            see `UpdateRepositoryRequest.virtual_member_fallback`. Refused (400)
-
-            on any other repository type.'
+            Refused (400) on any other repository type.'
         virtual_metadata_partial:
           type:
           - boolean
@@ -27575,18 +27022,6 @@ components:
           - string
           - 'null'
           description: MIME content type (default "application/octet-stream")
-        indexed_at:
-          type:
-          - string
-          - 'null'
-          format: date-time
-          description: 'Peer replication only (#6527): when the source artifact entered its
-
-            index (CEP 47 `indexed_timestamp`), RFC 3339. A trusted peer''s value
-
-            is kept on the replicated row so both peers serve the same time;
-
-            anyone else''s is ignored.'
         package_description:
           type:
           - string
@@ -27951,25 +27386,6 @@ components:
         updated_at:
           type: string
           format: date-time
-    CryptoReport:
-      type: object
-      description: Per-path TLS key exchange report, as served under `/health` `crypto`.
-      required:
-      - rustls
-      - native_tls
-      - postgres
-      properties:
-        native_tls:
-          $ref: '#/components/schemas/TlsPath'
-          description: 'native-tls: the linked OpenSSL on Linux (outbound HTTP, object
-
-            storage, OpenSearch, LDAP, SMTP).'
-        postgres:
-          $ref: '#/components/schemas/TlsPath'
-          description: The Postgres connection (sqlx's own rustls config, ring provider).
-        rustls:
-          $ref: '#/components/schemas/TlsPath'
-          description: The process-default rustls provider (Redis, sigstore/TUF).
     CurationCreateRuleRequest:
       type: object
       required:
@@ -27982,24 +27398,7 @@ components:
           type: string
         config:
           type: object
-          description: 'Engine-specific parameters (JSON object). `{}` for `pattern` rules.
-
-
-            `popularity` keys used on Remote and Virtual downloads (#5274, #5840):
-
-            `download_name_checks` (bool, default `false`) opts the rule into the
-
-            download-path name checks; `block_typosquat` (bool) refuses a
-
-            lookalike of a popular name; `ascii_lookalikes` (`"block"` or `"flag"`,
-
-            default `"flag"`; any other value is a 400) decides an all-ASCII
-
-            lookalike such as `paypa1` under `block_typosquat`. A lookalike with a
-
-            non-ASCII character is refused either way. On update, a config that
-
-            leaves out `ascii_lookalikes` keeps the rule''s stored value.'
+          description: Engine-specific parameters (JSON object). `{}` for `pattern` rules.
         package_pattern:
           type: string
           description: 'Only meaningful for `rule_type = "pattern"`; defaults to `*` so typed
@@ -28144,24 +27543,7 @@ components:
           type: string
         config:
           type: object
-          description: 'Engine-specific parameters (JSON object). `{}` for `pattern` rules.
-
-
-            `popularity` keys used on Remote and Virtual downloads (#5274, #5840):
-
-            `download_name_checks` (bool, default `false`) opts the rule into the
-
-            download-path name checks; `block_typosquat` (bool) refuses a
-
-            lookalike of a popular name; `ascii_lookalikes` (`"block"` or `"flag"`,
-
-            default `"flag"`; any other value is a 400) decides an all-ASCII
-
-            lookalike such as `paypa1` under `block_typosquat`. A lookalike with a
-
-            non-ASCII character is refused either way. On update, a config that
-
-            leaves out `ascii_lookalikes` keeps the rule''s stored value.'
+          description: Engine-specific parameters (JSON object). `{}` for `pattern` rules.
         enabled:
           type: boolean
         package_pattern:
@@ -28912,46 +28294,6 @@ components:
             unreachable); the next sync ingests it.'
         item:
           $ref: '#/components/schemas/CatalogItem'
-    DeleteBuildFailure:
-      type: object
-      required:
-      - id
-      - reason
-      properties:
-        id:
-          type: string
-          format: uuid
-        reason:
-          type: string
-          description: '`not_found` or `forbidden`'
-    DeleteBuildsRequest:
-      type: object
-      required:
-      - ids
-      properties:
-        ids:
-          type: array
-          items:
-            type: string
-            format: uuid
-          description: 'Build ids, 1 to 100 distinct ids. Duplicates are dropped before the
-
-            count, so repeating one id never fails the size check'
-    DeleteBuildsResponse:
-      type: object
-      required:
-      - deleted
-      - failed
-      properties:
-        deleted:
-          type: array
-          items:
-            type: string
-            format: uuid
-        failed:
-          type: array
-          items:
-            $ref: '#/components/schemas/DeleteBuildFailure'
     DeliveryListResponse:
       type: object
       required:
@@ -29138,78 +28480,6 @@ components:
           - 'null'
         status:
           type: string
-    DiskReading:
-      type: object
-      description: One volume's `statvfs` figures, in bytes.
-      required:
-      - total_bytes
-      - used_bytes
-      - free_bytes
-      properties:
-        free_bytes:
-          type: integer
-          format: int64
-          description: Bytes an unprivileged writer can still use (`f_bavail`).
-          minimum: 0
-        total_bytes:
-          type: integer
-          format: int64
-          description: The filesystem's size (`f_blocks`).
-          minimum: 0
-        used_bytes:
-          type: integer
-          format: int64
-          description: Bytes in use (`f_blocks - f_bfree`).
-          minimum: 0
-    DiskState:
-      type: string
-      description: '`ok`, `warning` (at or above the warning threshold) or `blocked` (writes
-
-        refused).'
-      enum:
-      - ok
-      - warning
-      - blocked
-    DiskStatus:
-      type: object
-      description: The `disk` object of `GET /api/v1/system/quota`.
-      required:
-      - enabled
-      - warn_percent
-      - block_percent
-      - state
-      properties:
-        block_percent:
-          type: integer
-          format: int32
-          description: '`STORAGE_DISK_BLOCK_PERCENT`; `0` is off.'
-          minimum: 0
-        enabled:
-          type: boolean
-          description: Whether any threshold is on and a volume is measured.
-        reading:
-          oneOf:
-          - type: 'null'
-          - $ref: '#/components/schemas/DiskReading'
-            description: That volume's last reading; `None` before the first one.
-        state:
-          $ref: '#/components/schemas/DiskState'
-        used_percent:
-          type:
-          - number
-          - 'null'
-          format: double
-          description: Its usage in percent, two decimals.
-        volume:
-          type:
-          - string
-          - 'null'
-          description: '`storage` or `staging`: the fullest volume measured.'
-        warn_percent:
-          type: integer
-          format: int32
-          description: '`STORAGE_DISK_WARN_PERCENT`; `0` is off.'
-          minimum: 0
     DockerTagResponse:
       type: object
       description: 'A Docker/OCI tag grouped by (image, tag).
@@ -29750,25 +29020,9 @@ components:
       - uuid
       - name
       properties:
-        active:
-          type:
-          - boolean
-          - 'null'
-        collectionLogic:
-          type:
-          - string
-          - 'null'
         description:
           type:
           - string
-          - 'null'
-        group:
-          type:
-          - string
-          - 'null'
-        isLatest:
-          type:
-          - boolean
           - 'null'
         lastBomImport:
           type:
@@ -29781,14 +29035,6 @@ components:
           - 'null'
         name:
           type: string
-        parent:
-          oneOf:
-          - type: 'null'
-          - $ref: '#/components/schemas/DtProjectParent'
-        purl:
-          type:
-          - string
-          - 'null'
         uuid:
           type: string
         version:
@@ -29856,13 +29102,6 @@ components:
           - integer
           - 'null'
           format: int64
-    DtProjectParent:
-      type: object
-      required:
-      - uuid
-      properties:
-        uuid:
-          type: string
     DtStatusResponse:
       type: object
       description: "Dependency-Track integration status surfaced to the frontend.\n\n`healthy` is the boolean the existing\
@@ -30452,6 +29691,8 @@ components:
       - passed
       - action
       - gate_name
+      - health_score
+      - health_grade
       - violations
       - component_scores
       properties:
@@ -30462,15 +29703,10 @@ components:
         gate_name:
           type: string
         health_grade:
-          type:
-          - string
-          - 'null'
+          type: string
         health_score:
-          type:
-          - integer
-          - 'null'
+          type: integer
           format: int32
-          description: '`null` when the artifact is unrated (#5656).'
         passed:
           type: boolean
         violations:
@@ -30914,21 +30150,6 @@ components:
           type:
           - string
           - 'null'
-        crypto:
-          oneOf:
-          - type: 'null'
-          - $ref: '#/components/schemas/CryptoReport'
-            description: 'The TLS key exchange each outbound TLS path offers, and whether that
-
-              includes hybrid post-quantum key exchange (#6733). One entry per
-
-              stack: `rustls` (the process-default provider), `native_tls` (the
-
-              linked OpenSSL on Linux) and `postgres`. Library versions are only
-
-              included with `EXPOSE_DETAILED_HEALTH`. Informational: it never
-
-              changes `status`.'
         db_pool:
           oneOf:
           - type: 'null'
@@ -32610,31 +31831,6 @@ components:
           type:
           - string
           - 'null'
-    LogoutResponse:
-      type: object
-      description: Response body of `POST /api/v1/auth/logout`.
-      properties:
-        end_session_url:
-          type:
-          - string
-          - 'null'
-          description: 'Where to send the browser to end the identity provider''s session too
-
-            (OIDC RP-initiated logout, #6505). Present only when this browser
-
-            signed in through an OIDC provider whose `attribute_mapping` sets
-
-            `rp_initiated_logout: true` (it then holds that login''s id_token in an
-
-            HttpOnly cookie) and the provider''s discovery document advertises an
-
-            `end_session_endpoint`. It carries `client_id`, the login''s
-
-            `id_token_hint`, and the provider''s `post_logout_redirect_uri` when
-
-            that URI is on an allowed origin. Also answered when the access token
-
-            has already expired. The local session is ended either way.'
     ManifestValidationReport:
       type: object
       description: Result of validating a `manifest.json`.
@@ -34144,15 +33340,7 @@ components:
       - cache_usage_percent
       - created_at
       - is_local
-      - consecutive_failures
-      - transfer_failures_total
       properties:
-        backoff_until:
-          type:
-          - string
-          - 'null'
-          format: date-time
-          description: When the peer is in transfer backoff; `null` when it is not (#6565).
         cache_size_bytes:
           type: integer
           format: int64
@@ -34162,10 +33350,6 @@ components:
         cache_used_bytes:
           type: integer
           format: int64
-        consecutive_failures:
-          type: integer
-          format: int32
-          description: Consecutive failed probes or transfers recorded for this peer (#6565).
         created_at:
           type: string
           format: date-time
@@ -34194,10 +33378,6 @@ components:
           - 'null'
         status:
           type: string
-        transfer_failures_total:
-          type: integer
-          format: int32
-          description: Total failed transfers recorded for this peer (#6565).
     PeerLabelEntrySchema:
       type: object
       required:
@@ -36508,11 +35688,7 @@ components:
       - storage_quota
       - transfer_quota
       - max_upload_bytes
-      - disk
       properties:
-        disk:
-          $ref: '#/components/schemas/DiskStatus'
-          description: The disk usage thresholds and the storage volume's last reading.
         max_upload_bytes:
           type: integer
           format: int64
@@ -37277,19 +36453,6 @@ components:
           description: 'Custom Version field for Debian/APT Release files. Omitted from the
 
             Release file when `None` or empty.'
-        composer_upstream_search:
-          type:
-          - boolean
-          - 'null'
-          description: 'Composer Remote repositories only (#6332): whether `search.json` is
-
-            forwarded to the upstream; see
-
-            `UpdateRepositoryRequest.composer_upstream_search`. Always present on a
-
-            Composer Remote (`false` when never set), omitted on every other
-
-            repository.'
         created_at:
           type: string
           format: date-time
@@ -37349,21 +36512,6 @@ components:
             only way to tell it apart from a plain generic one. Omitted when the
 
             repository uses the built-in handler for `format`.'
-        generic_forwarded_query_params:
-          type:
-          - array
-          - 'null'
-          items:
-            type: string
-          description: 'Generic Remote repositories only (#6563): the query parameter names
-
-            forwarded to the upstream; see
-
-            `UpdateRepositoryRequest.generic_forwarded_query_params`. Always present
-
-            on a Generic Remote (empty when never set), omitted on every other
-
-            repository.'
         has_trusted_gpg_key:
           type: boolean
           description: 'Whether a trusted upstream OpenPGP public key is configured for RPM
@@ -37621,13 +36769,13 @@ components:
           - $ref: '#/components/schemas/VirtualMemberFallback'
             description: 'Virtual repositories only (#5810): the member-fallback mode of the
 
-              virtual''s artifact downloads and Maven `maven-metadata.xml` merges
+              virtual''s artifact downloads; see
 
-              (#5777); see `UpdateRepositoryRequest.virtual_member_fallback`. Always
+              `UpdateRepositoryRequest.virtual_member_fallback`. Always present on a
 
-              present on a virtual repository (`available` when never set), omitted
+              virtual repository (`available` when never set), omitted on every
 
-              on every other type.'
+              other type.'
         virtual_metadata_partial:
           type:
           - boolean
@@ -37895,23 +37043,6 @@ components:
             cross-tenant sharing (`shared_bytes == 0` by construction), so all
 
             figures are always present.'
-        proxy_cache_cap_bytes:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          description: 'Configured proxy-cache cap of a Remote repository, in bytes (#5226).
-
-
-            **Repository-admin only:** `/storage` is also readable by viewers and
-
-            anonymous callers, but reading the cap itself requires repository
-
-            `admin`. The field is populated only for callers who could read
-
-            `GET /{key}/proxy-cache-cap`, and is omitted entirely for everyone else
-
-            (and when no cap is configured).'
         repository_key:
           type: string
         shared_bytes:
@@ -39993,56 +39124,6 @@ components:
             `X-AK-Stale-Since`. Omit the override to use the instance default
 
             (`PROXY_STALE_IF_ERROR_GRACE_SECS`, default 3600).'
-    SetUpstreamLimitsRequest:
-      type: object
-      description: 'The upstream limits of a remote (proxy) repository (#6400). A `PUT`
-
-        replaces both limits: a field that is omitted, `null` or `0` clears that
-
-        limit, so send both to change one.'
-      properties:
-        bytes_per_day:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          description: 'Bytes this remote (proxy) repository may read from its upstream per
-
-            UTC day, counted as they come off the upstream connection (detached
-
-            cache fills included). Once they are spent, a request that would
-
-            contact the upstream gets `429 UPSTREAM_BUDGET_EXCEEDED` with
-
-            `Retry-After` until the next UTC midnight; cached content keeps
-
-            serving. A fetch under way when the budget runs out finishes.
-
-            `null`, `0` or an omitted field is no budget (the default).'
-          minimum: 0
-        max_object_bytes:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          description: 'Largest object this remote (proxy) repository reads from its
-
-            upstream, in bytes, metadata documents included. An upstream response
-
-            that advertises a larger `Content-Length` is refused before its body
-
-            is read with `502 UPSTREAM_OBJECT_TOO_LARGE`. A body without one is
-
-            cut off once it passes the limit: a buffered read or a stream that has
-
-            not started answers the same `502`, a stream already sending ends
-
-            early (the client sees a truncated body). The URL is then refused
-
-            without a fetch for a minute. Cached content is not affected.
-
-            `null`, `0` or an omitted field is no limit (the default).'
-          minimum: 0
     SetUpstreamModeRequest:
       type: object
       required:
@@ -40487,23 +39568,6 @@ components:
           - integer
           - 'null'
           format: int64
-    StartWarmRequest:
-      type: object
-      description: Body of [`start_warm`].
-      required:
-      - environmentId
-      properties:
-        environmentId:
-          type: string
-          format: uuid
-          description: A stored environment's id (`POST /api/v1/repositories/{key}/environments`).
-        platform:
-          type:
-          - string
-          - 'null'
-          description: 'Warm only this platform''s packages (`linux-64`, ...). Default: every
-
-            platform the lockfile resolves.'
     StatsQuery:
       type: object
       required:
@@ -41325,18 +40389,6 @@ components:
           type: integer
           format: int32
           description: Completed backups `POST /api/v1/admin/cleanup` always keeps. `1..=10000`.
-        build_retention_days:
-          type: integer
-          format: int32
-          description: 'Build records that finished (or, never finished, were created) more
-
-            than this many days ago are deleted hourly, `0` = off. `0..=36500`.'
-        build_retention_keep_last:
-          type: integer
-          format: int32
-          description: 'Only the newest this many finished builds per build name and owner are kept,
-
-            applied hourly, `0` = off. `0..=100000`.'
         edge_stale_threshold_minutes:
           type: integer
           format: int32
@@ -41593,55 +40645,6 @@ components:
           minimum: 0
         ticket:
           type: string
-    TlsPath:
-      type: object
-      description: One TLS stack and what it offers.
-      required:
-      - library
-      - used_by
-      properties:
-        error:
-          type:
-          - string
-          - 'null'
-          description: 'Why the groups could not be determined. Generic unless
-
-            `EXPOSE_DETAILED_HEALTH` is on.'
-        kx_groups:
-          type:
-          - array
-          - 'null'
-          items:
-            type: string
-          description: 'The key exchange groups offered, in preference order. `null` when
-
-            they could not be determined (see `error`).'
-        library:
-          type: string
-          description: 'The library or provider: `ring`, `aws-lc-rs`, `OpenSSL`,
-
-            `SChannel`, `Security.framework`.'
-        post_quantum:
-          type:
-          - boolean
-          - 'null'
-          description: 'Whether a post-quantum (ML-KEM) group is offered. `null` when the
-
-            groups could not be determined.'
-        used_by:
-          type: array
-          items:
-            type: string
-          description: The clients that use this path.
-        version:
-          type:
-          - string
-          - 'null'
-          description: 'The library''s version string, when it reports one (OpenSSL). Only
-
-            served with `EXPOSE_DETAILED_HEALTH`, because it fingerprints the
-
-            build.'
     TogglePolicyPayload:
       type: object
       required:
@@ -43143,19 +42146,6 @@ components:
             string to remove (omits the field entirely from the Release file).
 
             Stored in `repository_config` under `apt_release_version`.'
-        composer_upstream_search:
-          type:
-          - boolean
-          - 'null'
-          description: 'Composer Remote repositories only (#6332): forward `search.json` to the
-
-            upstream and merge its hits after the cached ones. Off by default, so no
-
-            search term leaves the instance unless an administrator turns it on for
-
-            this Remote. Stored in `repository_config` under
-
-            `composer_upstream_search`. Refused (400) on any other repository.'
         curation_allow_unverified:
           type:
           - boolean
@@ -43231,35 +42221,6 @@ components:
             description unchanged; send `null` to clear it (store NULL); send a
 
             string to set it (the empty string is stored as-is, not as NULL).'
-        generic_forwarded_query_params:
-          type:
-          - array
-          - 'null'
-          items:
-            type: string
-          description: 'Generic Remote repositories only (#6563): the query parameter names
-
-            forwarded to the upstream on a download, e.g. `["mode", "include"]` so
-
-            `dl/?mode=json` reaches `https://go.dev/dl/?mode=json`. Each forwarded
-
-            variant is cached on its own, so name only parameters with a small
-
-            fixed set of values. Off by default (no query is forwarded); an empty
-
-            list turns it off again. Matching is exact and case-sensitive. Names
-
-            are 1 to 64 characters of `[A-Za-z0-9._-]`, at most 16; credentials
-
-            and the route''s own parameters (`ticket`, `version`, `token`,
-
-            `access_token`, `api_key`, `apikey`, `key`, `auth`, `password`, `sig`,
-
-            `signature`, `sv`, `se`, `sp`, `X-Amz-*`, `X-Goog-*`) are refused.
-
-            Stored in `repository_config` under `generic_forwarded_query_params`.
-
-            Refused (400) on any other repository.'
         index_upstream_url:
           type:
           - string
@@ -43516,15 +42477,11 @@ components:
 
             lower member''s copy is never served in place of a higher member''s.
 
-            A 404 is a miss under both. A Maven `maven-metadata.xml` merge that is
+            A 404 is a miss under both. Metadata merges are not affected (see
 
-            missing an unavailable member answers the same 503 under `strict`
+            `virtual_metadata_partial`). Stored in `repository_config` under
 
-            rather than a partial merge (#5777); other metadata merges are not
-
-            affected (see `virtual_metadata_partial`). Stored in
-
-            `repository_config` under `virtual_member_fallback`; read back in
+            `virtual_member_fallback`; read back in
 
             `RepositoryResponse.virtual_member_fallback`. Refused (400) on any
 
@@ -43819,16 +42776,6 @@ components:
           - integer
           - 'null'
           format: int32
-        build_retention_days:
-          type:
-          - integer
-          - 'null'
-          format: int32
-        build_retention_keep_last:
-          type:
-          - integer
-          - 'null'
-          format: int32
         edge_stale_threshold_minutes:
           type:
           - integer
@@ -44114,40 +43061,6 @@ components:
             fetched from upstream.'
         repository_key:
           type: string
-    UpstreamLimitsResponse:
-      type: object
-      required:
-      - repository_key
-      - bytes_today
-      - resets_at
-      properties:
-        bytes_per_day:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          description: Daily upstream byte budget, or `null` for none.
-          minimum: 0
-        bytes_today:
-          type: integer
-          format: int64
-          description: 'Bytes recorded against the budget today (UTC). Counted only while a
-
-            budget is set; reads still in flight are added within seconds.'
-          minimum: 0
-        max_object_bytes:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          description: Largest upstream object, in bytes, or `null` for no limit.
-          minimum: 0
-        repository_key:
-          type: string
-        resets_at:
-          type: string
-          format: date-time
-          description: When today's count starts over (the next UTC midnight).
     UpstreamMode:
       type: string
       description: Whether a `Remote` repository may contact its upstream (#5282).
@@ -44445,11 +43358,7 @@ components:
 
         by a lower-priority member while a higher-priority Remote member is
 
-        unavailable (#5810). Maven `maven-metadata.xml` merges honour this setting
-
-        too: [`Self::Strict`] answers the retryable 503 for a merge missing an
-
-        unavailable member (#5777). Other metadata merges have their own policy
+        unavailable (#5810). Metadata merges have their own policy
 
         ([`VIRTUAL_METADATA_PARTIAL_CONFIG_KEY`]) and ignore this one.'
       enum:
@@ -44533,104 +43442,6 @@ components:
           description: Total volumes in the set (>= 1).
           minimum: 0
       additionalProperties: false
-    VulnDbEngineStatus:
-      type: object
-      description: One engine's vulnerability database.
-      required:
-      - engine
-      - scan_types
-      - state
-      properties:
-        age_seconds:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          description: '`checked_at - published_at`, in seconds.'
-        engine:
-          type: string
-          description: '`trivy` or `grype`.'
-        next_update:
-          type:
-          - string
-          - 'null'
-          format: date-time
-          description: When the engine's own updater considers the database due (trivy).
-        offline:
-          type:
-          - boolean
-          - 'null'
-          description: The adapter runs with `SCANNER_OFFLINE` (trivy, adapter source only).
-        published_at:
-          type:
-          - string
-          - 'null'
-          format: date-time
-          description: When the database was built upstream.
-        scan_types:
-          type: array
-          items:
-            type: string
-          description: 'The scan types this engine grades (`image`, `filesystem`, `incus` for
-
-            trivy; `grype` for grype).'
-        source:
-          oneOf:
-          - type: 'null'
-          - $ref: '#/components/schemas/VulnDbSource'
-            description: Where these facts came from; `None` when nothing reported.
-        state:
-          $ref: '#/components/schemas/VulnDbState'
-        version:
-          type:
-          - string
-          - 'null'
-          description: Database identity, e.g. `trivy-db-v2`, `grype-db-v6.0.2`, when known.
-    VulnDbSource:
-      type: string
-      description: Where an engine's database facts came from.
-      enum:
-      - scanner
-      - adapter
-      - scan_history
-    VulnDbState:
-      type: string
-      description: One engine's database state.
-      enum:
-      - ok
-      - stale
-      - unknown
-    VulnDbStatusReport:
-      type: object
-      description: '`GET /api/v1/admin/security/vuln-db`.'
-      required:
-      - checked_at
-      - any_stale
-      - affects_verdicts
-      - engines
-      properties:
-        affects_verdicts:
-          type: boolean
-          description: 'Always `false`: a stale database is reported, it never changes a
-
-            scan verdict, quarantine decision or grade.'
-        any_stale:
-          type: boolean
-          description: True when any engine is `stale`.
-        checked_at:
-          type: string
-          format: date-time
-          description: When this report was computed. Reused for up to 60 seconds.
-        engines:
-          type: array
-          items:
-            $ref: '#/components/schemas/VulnDbEngineStatus'
-        max_age_seconds:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          description: '`SCAN_VULN_DB_MAX_AGE_HOURS` in seconds; `None` when the check is off.'
     WasmPluginResponse:
       type: object
       description: WASM plugin response with extended fields
