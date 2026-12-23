@@ -27,7 +27,7 @@ info:
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
-  version: 1.13.3
+  version: 1.13.4
 servers:
 - url: /
   description: Current server
@@ -6094,7 +6094,9 @@ paths:
     post:
       tags:
       - auth
-      summary: Disable TOTP for the authenticated user (requires password and current TOTP code)
+      summary: 'Disable TOTP for the authenticated user (requires an interactive sign-in
+
+        session, the password and a current TOTP code)'
       operationId: disable_totp
       requestBody:
         content:
@@ -6111,6 +6113,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not an interactive sign-in session (API token or other credential)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: The 2FA enforcement policy requires TOTP for this account
           content:
@@ -6123,7 +6131,10 @@ paths:
     post:
       tags:
       - auth
-      summary: Enable TOTP by verifying the initial code and generating backup codes
+      summary: Enable TOTP by verifying the initial code and generating backup codes.
+      description: 'Accepts only an interactive sign-in session, and only while TOTP is not
+
+        enabled on the account.'
       operationId: enable_totp
       requestBody:
         content:
@@ -6140,6 +6151,18 @@ paths:
                 $ref: '#/components/schemas/TotpEnableResponse'
         '401':
           description: Unauthorized or invalid TOTP code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not an interactive sign-in session (API token or other credential)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: TOTP is already enabled for this account
           content:
             application/json:
               schema:
@@ -6208,11 +6231,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: TOTP was enabled for this account while the request ran
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v1/auth/totp/setup:
     post:
       tags:
       - auth
-      summary: Generate a new TOTP secret and QR code URL for the authenticated user
+      summary: Generate a new TOTP secret and QR code URL for the authenticated user.
+      description: 'Accepts only an interactive sign-in session, and only while TOTP is not
+
+        enabled on the account.'
       operationId: setup_totp
       responses:
         '200':
@@ -6223,6 +6255,18 @@ paths:
                 $ref: '#/components/schemas/TotpSetupResponse'
         '401':
           description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not an interactive sign-in session (API token or other credential)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: TOTP is already enabled for this account
           content:
             application/json:
               schema:
@@ -8233,6 +8277,20 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/RemoteInstanceResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'The credential has limited scopes or a repository restriction: remote instances need a password or
+            SSO sign-in (a session or basic auth), or a token with the `*` or `admin` scope and no repository restriction
+            (GHSA-5xp5-jrw2-8334)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - bearer_auth: []
     post:
@@ -8253,6 +8311,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RemoteInstanceResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'The credential has limited scopes or a repository restriction: remote instances need a password or
+            SSO sign-in (a session or basic auth), or a token with the `*` or `admin` scope and no repository restriction
+            (GHSA-5xp5-jrw2-8334)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - bearer_auth: []
   /api/v1/instances/{id}:
@@ -8272,6 +8344,20 @@ paths:
       responses:
         '200':
           description: Instance deleted
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'The credential has limited scopes or a repository restriction: remote instances need a password or
+            SSO sign-in (a session or basic auth), or a token with the `*` or `admin` scope and no repository restriction
+            (GHSA-5xp5-jrw2-8334)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - bearer_auth: []
   /api/v1/instances/{id}/proxy/{path}:
@@ -8297,6 +8383,20 @@ paths:
       responses:
         '200':
           description: Proxied response
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'The credential has limited scopes or a repository restriction: remote instances need a password or
+            SSO sign-in (a session or basic auth), or a token with the `*` or `admin` scope and no repository restriction
+            (GHSA-5xp5-jrw2-8334)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - bearer_auth: []
     put:
@@ -8327,6 +8427,20 @@ paths:
       responses:
         '200':
           description: Proxied response
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'The credential has limited scopes or a repository restriction: remote instances need a password or
+            SSO sign-in (a session or basic auth), or a token with the `*` or `admin` scope and no repository restriction
+            (GHSA-5xp5-jrw2-8334)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - bearer_auth: []
     post:
@@ -8357,6 +8471,20 @@ paths:
       responses:
         '200':
           description: Proxied response
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'The credential has limited scopes or a repository restriction: remote instances need a password or
+            SSO sign-in (a session or basic auth), or a token with the `*` or `admin` scope and no repository restriction
+            (GHSA-5xp5-jrw2-8334)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - bearer_auth: []
     delete:
@@ -8381,6 +8509,20 @@ paths:
       responses:
         '200':
           description: Proxied response
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'The credential has limited scopes or a repository restriction: remote instances need a password or
+            SSO sign-in (a session or basic auth), or a token with the `*` or `admin` scope and no repository restriction
+            (GHSA-5xp5-jrw2-8334)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - bearer_auth: []
     patch:
@@ -8411,6 +8553,20 @@ paths:
       responses:
         '200':
           description: Proxied response
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'The credential has limited scopes or a repository restriction: remote instances need a password or
+            SSO sign-in (a session or basic auth), or a token with the `*` or `admin` scope and no repository restriction
+            (GHSA-5xp5-jrw2-8334)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - bearer_auth: []
   /api/v1/mcp/introspection/jobs/claim:
@@ -21908,6 +22064,19 @@ components:
       - requested_by
       - requested_at
       properties:
+        artifact_checksum_sha256:
+          type:
+          - string
+          - 'null'
+          description: 'The sha256 of the artifact bytes this request was filed for. Approving
+
+            it promotes those bytes and no others: if the artifact has been
+
+            overwritten since, it can be neither approved nor consumed. `None` for
+
+            a request filed before requests recorded it; such a request cannot be
+
+            approved and must be filed again.'
         artifact_id:
           type: string
           format: uuid
@@ -36472,7 +36641,9 @@ components:
           type:
           - string
           - 'null'
-          description: The digest the hold was applied to (the one the tag named when read).
+          description: 'The digest the hold was applied to (the one the tag named when read).
+
+            Not the same as `QuarantineStatusResponse::quarantined_digest`.'
         message:
           type: string
         moved_to_digest:
@@ -36590,10 +36761,14 @@ components:
       required:
       - artifact_id
       - is_blocked
+      - digest
       properties:
         artifact_id:
           type: string
           format: uuid
+        digest:
+          type: string
+          description: The digest (`sha256:<hex>`) of the content the artifact holds now.
         is_blocked:
           type: boolean
         quarantine_reason:
@@ -36616,6 +36791,35 @@ components:
           - string
           - 'null'
           format: date-time
+        quarantined_digest:
+          type:
+          - string
+          - 'null'
+          description: 'The digest (`sha256:<hex>`) of the content the artifact held when it
+
+            last entered quarantine. A hold renewed over new content without
+
+            leaving quarantine (an overwrite while the upload hold was running)
+
+            keeps it, so it can differ from `digest` while the artifact is held.
+
+            `None` when the artifact is not held, or the hold was placed before it
+
+            was recorded. A release with no `expected_digest` frees the artifact
+
+            only while `digest` still equals it. A client that shows the held
+
+            content for review captures the digest of what it showed at that time
+
+            and sends that as the release''s `expected_digest`; it never re-reads
+
+            this endpoint at release time and sends the answer, which would bind the
+
+            release to whatever the artifact holds by then (GHSA-qj5p-g25j-f7cx).
+
+            Not the same as `QuarantineActionResponse::held_digest`, the OCI
+
+            manifest a hold landed on after its tag moved.'
     QuickSearchResponse:
       type: object
       required:
@@ -36895,15 +37099,23 @@ components:
           type:
           - string
           - 'null'
-          description: 'OCI images (#5766): the manifest digest (`sha256:<hex>`) the release
+          description: 'The digest (`sha256:<hex>`) of the content the release was decided
 
-            was decided for. When the tag row now names another image, that
+            for, as `GET /api/v1/quarantine/{id}` reports it. The release lands
+
+            only while the artifact holds that content (GHSA-qj5p-g25j-f7cx).
+
+            OCI images (#5766): when the tag row now names another image, that
 
             digest''s held row is released instead and the response names both;
 
-            the new image''s hold is left in place. Defaults to the digest the row
+            the new image''s hold is left in place. Defaults to the digest an OCI
 
-            names when the request is handled.'
+            manifest row names when the request is handled, and for any other
+
+            artifact to the content the hold was placed on, so a release without
+
+            a digest is refused once other content was written under the artifact.'
     ReleaseTargetResponse:
       type: object
       required:
@@ -38404,6 +38616,21 @@ components:
     ReviewRequest:
       type: object
       properties:
+        expected_checksum_sha256:
+          type:
+          - string
+          - 'null'
+          description: 'The sha256 of the bytes the reviewer inspected (`<hex>` or
+
+            `sha256:<hex>`): the request''s `artifact_checksum_sha256` as shown at
+
+            review time. When given, the approval lands only if the request is for
+
+            exactly these bytes, so bytes the requester restored after the review
+
+            started are not approved in their place. A client sends the value it
+
+            displayed, never one read again at approve time.'
         notes:
           type:
           - string
