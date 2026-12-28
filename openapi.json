@@ -11,7 +11,7 @@
       "name": "MIT",
       "url": "https://opensource.org/licenses/MIT"
     },
-    "version": "1.13.4"
+    "version": "1.13.5"
   },
   "servers": [
     {
@@ -156,6 +156,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The review changed since it was shown; nothing was approved"
           }
         },
         "security": [
@@ -7286,7 +7289,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Approval history",
+            "description": "Approval history. The key of a target repository the caller cannot read is an empty string.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7345,7 +7348,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Pending approval requests",
+            "description": "Pending approval requests. The key of a target repository the caller cannot read is an empty string.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7459,7 +7462,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Approval request details",
+            "description": "Approval request details. When the caller cannot read the target repository, its key is an empty string and `policy_result` is null.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7664,7 +7667,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Artifact details",
+            "description": "Artifact details. `metadata` is null while the artifact's download is refused (quarantine, rejection or scan policy)",
             "content": {
               "application/json": {
                 "schema": {
@@ -7898,7 +7901,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Artifact metadata",
+            "description": "Artifact metadata. `metadata` and `properties` are empty while the artifact's download is refused (quarantine, rejection or scan policy)",
             "content": {
               "application/json": {
                 "schema": {
@@ -9164,6 +9167,16 @@
           },
           "401": {
             "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The presenting token may revoke only itself",
             "content": {
               "application/json": {
                 "schema": {
@@ -13696,6 +13709,9 @@
               }
             }
           },
+          "400": {
+            "description": "The source connection cannot be used, for example because no configured key opens its credentials"
+          },
           "409": {
             "description": "Cannot start assessment (wrong state)"
           },
@@ -14017,6 +14033,9 @@
               }
             }
           },
+          "400": {
+            "description": "The source connection cannot be used, for example because no configured key opens its credentials"
+          },
           "409": {
             "description": "Migration cannot be resumed (wrong state)"
           },
@@ -14060,6 +14079,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "The source connection cannot be used, for example because no configured key opens its credentials"
           },
           "404": {
             "description": "Migration job not found"
@@ -16437,6 +16459,7 @@
           "plugins"
         ],
         "summary": "Install a plugin from a Git repository (T021)",
+        "description": "When the plugin is installed already and keeps its format key, this\nversion replaces it.",
         "operationId": "install_from_git",
         "requestBody": {
           "content": {
@@ -16530,6 +16553,7 @@
           "plugins"
         ],
         "summary": "Install a plugin from a ZIP file (T034)",
+        "description": "When the plugin is installed already and keeps its format key, this\nversion replaces it.",
         "operationId": "install_from_zip",
         "requestBody": {
           "description": "ZIP file containing plugin package",
@@ -16599,6 +16623,7 @@
           "plugins"
         ],
         "summary": "Uninstall plugin",
+        "description": "A WASM plugin goes with its format key and its module. While repositories\nuse its format this is refused unless `force` is set.",
         "operationId": "uninstall_plugin",
         "parameters": [
           {
@@ -16610,6 +16635,17 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "force",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -16618,6 +16654,9 @@
           },
           "404": {
             "description": "Plugin not found"
+          },
+          "409": {
+            "description": "Repositories use the plugin's format"
           }
         },
         "security": [
@@ -16854,6 +16893,18 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "allow_downgrade",
+            "in": "query",
+            "description": "Accept a version lower than the installed one. Without it such a\nreload is refused when plugin signing is required.",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -16866,6 +16917,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The source holds a lower version and signing is required"
           }
         },
         "security": [
@@ -17820,7 +17874,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Promotion history for repository. The key of a counterpart repository the caller cannot read is returned as an empty string.",
+            "description": "Promotion history for repository. The key of a counterpart repository the caller cannot read is returned as an empty string. `policy_result` is null when the caller cannot read the target repository.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18177,6 +18231,8 @@
         "tags": [
           "quality"
         ],
+        "summary": "List quality gates",
+        "description": "Returns the instance-wide gates and the gates of the repositories the\ncaller may read.",
         "operationId": "list_gates",
         "responses": {
           "200": {
@@ -18799,6 +18855,7 @@
           "quarantine"
         ],
         "summary": "Quarantine an artifact immediately (admin only)",
+        "description": "Maven and Gradle: the hold covers every file of the version (for a\nSNAPSHOT, of the build) that exists now. A file uploaded to the version\nlater is not held: repeat the action to cover it. A file that a scan policy\nor another administrator hold already blocks keeps that hold and is listed\nin `release_files_unchanged`: when a rescan clears the policy hold, the\nfile downloads again although this hold stands.",
         "operationId": "quarantine_artifact_now",
         "parameters": [
           {
@@ -18863,6 +18920,7 @@
           "quarantine"
         ],
         "summary": "Reject a quarantined artifact (admin only)",
+        "description": "Maven and Gradle: also rejects the other files of the version that carry\nthe same administrator hold. Every other file stays as it is and is listed\nin `release_files_unchanged`. To reject the whole version, quarantine one\nof its files first, which holds them all, and then reject it. A file\nuploaded to the version later is not rejected.",
         "operationId": "reject_quarantined_artifact",
         "parameters": [
           {
@@ -18923,6 +18981,7 @@
           "quarantine"
         ],
         "summary": "Release an artifact from quarantine (admin only)",
+        "description": "Maven and Gradle: also releases the other files of the version that carry\nthe same administrator hold. A file whose upload period is not over goes\nback to it, a file whose scan found problems while it was held stays held\nuntil a release names it, and so does a file held for a reason of its own.",
         "operationId": "release_artifact",
         "parameters": [
           {
@@ -19565,6 +19624,9 @@
           },
           "404": {
             "description": "Repository or review not found"
+          },
+          "409": {
+            "description": "The review changed since it was shown; nothing was decided"
           }
         },
         "security": [
@@ -19847,6 +19909,84 @@
         }
       }
     },
+    "/api/v1/repositories/{key}/artifacts-by-sha256/{sha256}/{path}": {
+      "delete": {
+        "tags": [
+          "repositories"
+        ],
+        "summary": "Delete an artifact only while it has the given sha256",
+        "description": "For a replication peer that rejected an artifact it had sent here. The\nchecksum is compared and the artifact deleted in one transaction. The access\nrules are those of the delete by path.",
+        "operationId": "delete_artifact_by_checksum",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Repository key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sha256",
+            "in": "path",
+            "description": "SHA-256 of the artifact to delete, 64 hex characters",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "path",
+            "description": "Artifact path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Compared; `deleted` says whether the artifact was deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecksumDeleteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a SHA-256",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Not authorized to delete from this repository"
+          },
+          "404": {
+            "description": "Repository not found"
+          },
+          "409": {
+            "description": "Artifact is immutable (released) and cannot be deleted"
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
     "/api/v1/repositories/{key}/artifacts-missing": {
       "post": {
         "tags": [
@@ -19958,7 +20098,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Artifact metadata",
+            "description": "Artifact metadata. `metadata` is null while the artifact's download is refused (quarantine, rejection or scan policy)",
             "content": {
               "application/json": {
                 "schema": {
@@ -20157,7 +20297,7 @@
           {
             "name": "permanent",
             "in": "query",
-            "description": "Admin only: also purge the artifact from the trash, so its path can be\nre-uploaded at once. Not available for OCI repositories.",
+            "description": "Admin only: also purge the artifact from the trash, so its path can be\nre-uploaded at once. On a path whose artifact is already deleted, it\npurges the trash entry or frees the release kept reserved there. Not\navailable for OCI repositories.",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -20512,10 +20652,13 @@
             "description": "Redirect to S3 presigned URL"
           },
           "403": {
-            "description": "A proxied file of a scan-on-proxy enforced format, in a Remote or Virtual repository that scans on proxy, or an `artifacts` row such a Remote holds (#5076): download it through the format's own route (`error: scan_on_proxy_route_required`)"
+            "description": "A proxied file of a scan-on-proxy enforced format, in a Remote or Virtual repository that scans on proxy, or an `artifacts` row such a Remote holds (#5076): download it through the format's own route (`error: scan_on_proxy_route_required`). The same for a path that cannot be matched to one package version on an age-gated Remote, or on a Virtual with such a member the caller may read (`error: age_gate_route_required`), and on a repository with curation, an npm scope policy or an ownership guard active (`error: format_route_required`). A curation block answers `error: curation_blocked`"
           },
           "404": {
             "description": "Artifact not found"
+          },
+          "451": {
+            "description": "The version is withheld by the age gate, as on the format's own route (`error: age_gate_blocked`)"
           },
           "502": {
             "description": "The stored object no longer matches its recorded SHA-256 (`code: STORED_OBJECT_INTEGRITY`, #4323). Objects up to 4 MiB are checked before any byte is sent; a larger corrupted object is aborted before its last bytes instead. Set `DOWNLOAD_VERIFY_CHECKSUMS=false` to turn verification off.",
@@ -20936,7 +21079,7 @@
             }
           },
           "403": {
-            "description": "Repository write permission required",
+            "description": "Repository write permission, and the `write:artifacts` scope on a token, required",
             "content": {
               "application/json": {
                 "schema": {
@@ -21071,7 +21214,7 @@
             }
           },
           "403": {
-            "description": "Repository delete permission required",
+            "description": "Repository delete permission, and the `delete:artifacts` scope on a token, required",
             "content": {
               "application/json": {
                 "schema": {
@@ -21525,8 +21668,14 @@
               }
             }
           },
+          "403": {
+            "description": "The image was rejected, or the scan policy refuses it"
+          },
           "404": {
             "description": "Repository, image or reference not found"
+          },
+          "409": {
+            "description": "The image is quarantined"
           }
         },
         "security": [
@@ -23988,7 +24137,7 @@
             }
           },
           "503": {
-            "description": "Rescan could not produce a verdict: `NO_SCANNER_CONFIGURED` (no scanner is configured for this instance), `RESCAN_SCAN_FAILED` (the scan ran and errored, cataloged nothing gradeable in an object it could not pin, or cataloged fewer components than a stored vulnerable verdict was graded on), `RESCAN_REQUEST_PINNED` (a rescan cannot grade the package, in one of two ways. The stored vulnerable verdict was graded against the coordinate the request named -- a Go, Composer or Conan coordinate, or a `.deb`, `.rpm` or `.apk` of a release -- and the rescan did not grade it as that coordinate nor find it at least as severe. Or the object is a Debian, RPM or Alpine package with no release to grade it on: no stored verdict, or one graded without a release, and a package that names none; the engine is then not run. Pull the package through the proxy to grade it; never carries `Retry-After`), or `RESCAN_BUDGET_EXCEEDED` (the scan did not finish inside its budget). `Retry-After` is set only when cooldown time actually remains and a retry can succeed. The stored verdict is unchanged in every case.",
+            "description": "Rescan could not produce a verdict: `NO_SCANNER_CONFIGURED` (no scanner is configured for this instance), `RESCAN_SCAN_FAILED` (the scan ran and errored, cataloged nothing gradeable in an object it could not pin, or cataloged fewer components than a stored vulnerable verdict was graded on; also for a container image manifest, which is never scanned as a file: pull the image to grade it, no `Retry-After`), `RESCAN_REQUEST_PINNED` (a rescan cannot grade the package, in one of two ways. The stored vulnerable verdict was graded against the coordinate the request named -- a Go, Composer or Conan coordinate, or a `.deb`, `.rpm` or `.apk` of a release -- and the rescan did not grade it as that coordinate nor find it at least as severe. Or the object is a Debian, RPM or Alpine package with no release to grade it on: no stored verdict, or one graded without a release, and a package that names none; the engine is then not run. Pull the package through the proxy to grade it; never carries `Retry-After`), or `RESCAN_BUDGET_EXCEEDED` (the scan did not finish inside its budget). `Retry-After` is set only when cooldown time actually remains and a retry can succeed. The stored verdict is unchanged in every case.",
             "content": {
               "application/json": {
                 "schema": {
@@ -26891,7 +27040,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Paginated list of scans for an artifact",
+            "description": "Paginated list of scans for an artifact. An empty list means that there are no scans the caller may see, not that the artifact is clean",
             "content": {
               "application/json": {
                 "schema": {
@@ -27698,11 +27847,21 @@
         ],
         "responses": {
           "200": {
-            "description": "Paginated list of scans",
+            "description": "Paginated list of scans. With `artifact_id`, an empty list means that there are no scans the caller may see, not that the artifact is clean",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ScanListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The repository to filter by was not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -28459,7 +28618,8 @@
         "tags": [
           "signing"
         ],
-        "summary": "List all signing keys, optionally filtered by repository.",
+        "summary": "List the signing keys the caller can see, optionally filtered by repository.",
+        "description": "A key is listed when it belongs to, or signs for, a repository the caller\ncan see. Signing administrators see every key. The filter answers a\nrepository the caller cannot see like an unknown one: with an empty list.",
         "operationId": "list_keys",
         "parameters": [
           {
@@ -28696,6 +28856,16 @@
               "text/plain": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -29202,8 +29372,18 @@
               }
             }
           },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
-            "description": "No active signing key for repository",
+            "description": "Repository not found, or it has no active signing key",
             "content": {
               "application/json": {
                 "schema": {
@@ -29738,6 +29918,9 @@
               }
             }
           },
+          "403": {
+            "description": "A path on an age-gated Remote that cannot be matched to one package version, or a file of a Remote that scans on proxy: download it through the format's own route (`error: age_gate_route_required`, `format_route_required` or `scan_on_proxy_route_required`)"
+          },
           "404": {
             "description": "Artifact not found",
             "content": {
@@ -29747,6 +29930,12 @@
                 }
               }
             }
+          },
+          "451": {
+            "description": "The version is withheld by the age gate, as on the format's own route (`error: age_gate_blocked`)"
+          },
+          "503": {
+            "description": "The repository's scan-on-proxy configuration could not be read"
           }
         },
         "security": [
@@ -30500,6 +30689,9 @@
         "responses": {
           "200": {
             "description": "API token revoked successfully"
+          },
+          "403": {
+            "description": "The presenting token may revoke only itself"
           }
         },
         "security": [
@@ -31070,7 +31262,7 @@
             "description": "API token revoked successfully"
           },
           "403": {
-            "description": "Cannot revoke other users' tokens"
+            "description": "Cannot revoke other users' tokens, or the presenting token may revoke only itself"
           }
         },
         "security": [
@@ -32494,10 +32686,19 @@
           "status",
           "requested_at",
           "instance_locked",
+          "newer_file_waiting",
           "request_count",
           "last_requested_at"
         ],
         "properties": {
+          "approved_through": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "An administrator's approval covers the files published up to this time. A\nfile published later needs a new approval. Null when no administrator has\napproved the version."
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -32509,6 +32710,10 @@
           "last_requested_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "newer_file_waiting": {
+            "type": "boolean",
+            "description": "The version is approved, and a file uploaded after that approval is\nwithheld until the version is approved again or the file is old enough.\nSuch a review is also listed under `status=pending`."
           },
           "package_name": {
             "type": "string"
@@ -32568,7 +32773,8 @@
               "string",
               "null"
             ],
-            "format": "date-time"
+            "format": "date-time",
+            "description": "When the newest file recorded for this version was published. Send it back\nunchanged when approving, so that a file recorded since is not approved unseen."
           }
         }
       },
@@ -36549,6 +36755,19 @@
           }
         }
       },
+      "ChecksumDeleteResponse": {
+        "type": "object",
+        "description": "The answer to a delete bound to a sha256.",
+        "required": [
+          "deleted"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "description": "Whether an artifact was deleted. `false`: there is none at the path, or\nit has another sha256; nothing was changed."
+          }
+        }
+      },
       "ChecksumSearchResponse": {
         "type": "object",
         "required": [
@@ -37765,7 +37984,8 @@
           "url",
           "auth_type",
           "source_type",
-          "created_at"
+          "created_at",
+          "credentials_key"
         ],
         "properties": {
           "auth_type": {
@@ -37774,6 +37994,10 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "credentials_key": {
+            "type": "string",
+            "description": "The key the stored credentials are encrypted with: `current`, `older`\n(still readable, moved at the next start), `built_in` (the public key of\nearlier releases), `unreadable` or `unknown`."
           },
           "id": {
             "type": "string",
@@ -39346,7 +39570,7 @@
               "string",
               "null"
             ],
-            "description": "Custom format key for WASM plugin format handlers (e.g. \"rpm-custom\")."
+            "description": "Custom format key for WASM plugin format handlers (e.g. \"rpm-custom\").\nMust name an enabled plugin handler."
           },
           "generic_forwarded_query_params": {
             "type": [
@@ -44214,7 +44438,7 @@
           },
           "base_image": {
             "type": "string",
-            "description": "The image to build on (`python:3.12-slim`); must match the\nadministrator's base allowlist when one is configured. Ignored when\n`dockerfile` is set (its FROM lines are checked instead)."
+            "description": "The image to build on (`python:3.12-slim`); must match the\nadministrator's base allowlist when one is configured. Ignored when\n`dockerfile` is set (the images it names are checked instead)."
           },
           "conda": {
             "type": "array",
@@ -44233,7 +44457,7 @@
               "string",
               "null"
             ],
-            "description": "A complete Dockerfile replacing the structured fields; accepted only\nwhen `AK_IMAGE_BUILD_ALLOW_DOCKERFILE=true`. Every FROM must match the\nbase allowlist; the spec label is appended so inspection still knows\nwhat the image came from."
+            "description": "A complete Dockerfile replacing the structured fields; accepted only\nwhen `AK_IMAGE_BUILD_ALLOW_DOCKERFILE=true`. Every image it names\n(`FROM`, `COPY --from=`, `RUN --mount=…,from=`) must match the base\nallowlist. It may contain `RUN` whatever `AK_IMAGE_BUILD_ALLOW_RUN`\nsays. The spec label is appended so inspection still knows what the\nimage came from."
           },
           "env": {
             "type": "object",
@@ -44277,7 +44501,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Raw `RUN` lines. Refused unless `AK_IMAGE_BUILD_ALLOW_RUN=true`."
+            "description": "Raw `RUN` lines added to a structured spec. Refused unless\n`AK_IMAGE_BUILD_ALLOW_RUN=true`."
           },
           "user": {
             "type": [
@@ -49082,7 +49306,8 @@
             "type": [
               "object",
               "null"
-            ]
+            ],
+            "description": "Null when the caller cannot read the target repository, for which it\nwas evaluated."
           },
           "promoted_by": {
             "type": [
@@ -50315,6 +50540,39 @@
           },
           "new_status": {
             "type": "string"
+          },
+          "release_files_changed": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Maven and Gradle: the other files of the same version (`.pom`,\n`-sources.jar`, checksums) the action also changed. Empty when it\nchanged the named file alone; absent for other formats."
+          },
+          "release_files_still_held": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Those of `release_files_changed` that a release left on a hold: back in\ntheir upload period, or held because a scan found problems while the\nversion was held."
+          },
+          "release_files_unchanged": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Maven and Gradle: the files of the version the action left as they\nwere: one that a scan policy or another administrator hold blocks, or,\non a release or a rejection, one that is not under the same hold."
           }
         }
       },
@@ -50871,6 +51129,19 @@
               "null"
             ],
             "description": "The release repository key, if linked and readable by the caller."
+          }
+        }
+      },
+      "ReloadQuery": {
+        "type": "object",
+        "description": "Options for reloading a plugin",
+        "properties": {
+          "allow_downgrade": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Accept a version lower than the installed one. Without it such a\nreload is refused when plugin signing is required."
           }
         }
       },
@@ -52284,6 +52555,14 @@
               "string",
               "null"
             ]
+          },
+          "upstream_published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "For an approval: the `upstream_published_at` of the review as it was shown,\nunchanged, or `null` if it was null. If a newer file has been recorded since,\nthe answer is `409 AGE_GATE_REVIEW_MOVED_ON` and nothing is approved. When it\nis left out, the approval covers what the review records now. Rejecting and\nreopening ignore it."
           }
         }
       },
@@ -58007,7 +58286,7 @@
               "boolean",
               "null"
             ],
-            "description": "Enable curation-rule enforcement on this repository's proxy paths."
+            "description": "Enable curation-rule enforcement on this repository's proxy paths.\nRefused with 400 on a Remote or Virtual repository whose format does\nnot apply curation rules. On Composer the rules filter upstream search\nresults only: downloads are not covered."
           },
           "curation_source_repository_key": {
             "type": [
@@ -59673,7 +59952,8 @@
             "description": "Which signature tokens deliveries carry (`hmac`, `asymmetric`, `both`)."
           },
           "url": {
-            "type": "string"
+            "type": "string",
+            "description": "Target URL. Only an administrator reads it in full. Anyone else gets\nthe scheme, host and port, with the rest masked (`https://host/***`),\nbecause it may carry the receiver's credentials."
           }
         }
       },
