@@ -11,7 +11,7 @@
       "name": "MIT",
       "url": "https://opensource.org/licenses/MIT"
     },
-    "version": "1.13.5"
+    "version": "1.13.6"
   },
   "servers": [
     {
@@ -18681,6 +18681,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The issue belongs to an older run of its check",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -18719,6 +18729,16 @@
           },
           "404": {
             "description": "Issue not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The issue belongs to an older run of its check",
             "content": {
               "application/json": {
                 "schema": {
@@ -38761,7 +38781,8 @@
             ]
           },
           "enforce_on_download": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Stored only: no download path evaluates a gate yet."
           },
           "enforce_on_promotion": {
             "type": "boolean"
@@ -57725,7 +57746,8 @@
             "type": [
               "boolean",
               "null"
-            ]
+            ],
+            "description": "Stored only: no download path evaluates a gate yet."
           },
           "enforce_on_promotion": {
             "type": [

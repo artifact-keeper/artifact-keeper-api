@@ -27,7 +27,7 @@ info:
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
-  version: 1.13.5
+  version: 1.13.6
 servers:
 - url: /
   description: Current server
@@ -12078,6 +12078,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: The issue belongs to an older run of its check
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - bearer_auth: []
     delete:
@@ -12101,6 +12107,12 @@ paths:
                 $ref: '#/components/schemas/IssueResponse'
         '404':
           description: Issue not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: The issue belongs to an older run of its check
           content:
             application/json:
               schema:
@@ -26808,6 +26820,7 @@ components:
           - 'null'
         enforce_on_download:
           type: boolean
+          description: 'Stored only: no download path evaluates a gate yet.'
         enforce_on_promotion:
           type: boolean
         max_critical_issues:
@@ -43398,6 +43411,7 @@ components:
           type:
           - boolean
           - 'null'
+          description: 'Stored only: no download path evaluates a gate yet.'
         enforce_on_promotion:
           type:
           - boolean
