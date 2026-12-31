@@ -27,7 +27,7 @@ info:
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
-  version: 1.13.6
+  version: 1.13.8
 servers:
 - url: /
   description: Current server
@@ -10554,6 +10554,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PermissionResponse'
+        '400':
+          description: Invalid payload, or a principal or target that does not exist
         '409':
           description: Permission already exists
         '500':
@@ -10613,6 +10615,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PermissionResponse'
+        '400':
+          description: Invalid payload, or a principal or target that does not exist
         '404':
           description: Permission not found
         '500':
@@ -12486,7 +12490,12 @@ paths:
 
         `GET /api/v1/repository-deletions/{id}`. A second delete while the job
 
-        runs returns the same job.'
+        runs returns the same job.
+
+
+        A repository whose signing key another repository''s signing config uses is
+
+        refused with 409 until that config unbinds it (#7522).'
       operationId: delete_repository
       parameters:
       - name: key
@@ -12508,6 +12517,8 @@ paths:
           description: Insufficient permissions
         '404':
           description: Repository not found
+        '409':
+          description: Another repository's signing config uses a signing key of this repository
       security:
       - bearer_auth: []
     patch:
@@ -13115,6 +13126,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ArtifactResponse'
+        '401':
+          description: Anonymous caller on a virtual repository none of whose members it may read
         '404':
           description: Artifact not found
     put:
@@ -13494,6 +13507,8 @@ paths:
             application/octet-stream: {}
         '302':
           description: Redirect to S3 presigned URL
+        '401':
+          description: Anonymous caller on a virtual repository none of whose members it may read
         '403':
           description: 'A proxied file of a scan-on-proxy enforced format, in a Remote or Virtual repository that scans on
             proxy, or an `artifacts` row such a Remote holds (#5076): download it through the format''s own route (`error:
@@ -15773,11 +15788,12 @@ paths:
             which is never scanned as a file: pull the image to grade it, no `Retry-After`), `RESCAN_REQUEST_PINNED` (a rescan
             cannot grade the package, in one of two ways. The stored vulnerable verdict was graded against the coordinate
             the request named -- a Go, Composer or Conan coordinate, or a `.deb`, `.rpm` or `.apk` of a release -- and the
-            rescan did not grade it as that coordinate nor find it at least as severe. Or the object is a Debian, RPM or Alpine
-            package with no release to grade it on: no stored verdict, or one graded without a release, and a package that
-            names none; the engine is then not run. Pull the package through the proxy to grade it; never carries `Retry-After`),
-            or `RESCAN_BUDGET_EXCEEDED` (the scan did not finish inside its budget). `Retry-After` is set only when cooldown
-            time actually remains and a retry can succeed. The stored verdict is unchanged in every case.'
+            rescan did not grade it as that coordinate nor find it at least as severe. Or the object is a zip in a Go repository
+            that is not the module version its path names, or a Debian, RPM or Alpine package with no release to grade it
+            on: no stored verdict, or one graded without a release, and a package that names none; the engine is then not
+            run. Pull the package through the proxy to grade it; never carries `Retry-After`), or `RESCAN_BUDGET_EXCEEDED`
+            (the scan did not finish inside its budget). `Retry-After` is set only when cooldown time actually remains and
+            a retry can succeed. The stored verdict is unchanged in every case.'
           content:
             application/json:
               schema:
@@ -18989,6 +19005,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Key is still in use
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - bearer_auth: []
   /api/v1/signing/keys/{key_id}/public:
@@ -19309,8 +19331,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Signing administrator required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Repository or signing key not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: The key belongs to a repository that is being deleted
           content:
             application/json:
               schema:
@@ -19645,6 +19679,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Anonymous caller on a virtual repository none of whose members it may read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Repository not found
           content:
@@ -19687,6 +19727,12 @@ paths:
             application/octet-stream: {}
         '400':
           description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Anonymous caller on a virtual repository none of whose members it may read
           content:
             application/json:
               schema:
@@ -21117,6 +21163,8 @@ paths:
             text/xml:
               schema:
                 type: string
+        '401':
+          description: Anonymous caller on a virtual repository none of whose members it may read
         '404':
           description: Repository not found
         '413':
@@ -21148,6 +21196,8 @@ paths:
             application/json:
               schema:
                 type: object
+        '401':
+          description: Anonymous caller on a virtual repository none of whose members it may read
         '403':
           description: Project blocked by a curation rule
         '404':
@@ -21184,6 +21234,8 @@ paths:
             application/json:
               schema:
                 type: object
+        '401':
+          description: Anonymous caller on a virtual repository none of whose members it may read
         '403':
           description: Project or version blocked by a curation rule
         '404':
@@ -36004,6 +36056,7 @@ components:
       - verdict_carried
       - acknowledgements_carried
       - acknowledgements_left_behind
+      - scan_queued
       properties:
         acknowledgements_carried:
           type: integer
@@ -36012,6 +36065,11 @@ components:
           type: integer
           description: 'Decisions the promoter could not carry: the finding is open in the target.'
           minimum: 0
+        scan_queued:
+          type: boolean
+          description: 'Whether a scan of the copy, arriving without a verdict, was started or
+
+            queued in the target because the target scans uploads (#7403)'
         verdict_carried:
           type: boolean
           description: 'Whether the source''s scan verdict was copied. If not, the target sees an
@@ -38416,6 +38474,11 @@ components:
         storage_bytes:
           type: integer
           format: int64
+          description: 'Stored bytes without the proxy cache, like
+
+            `RepositoryStorageBreakdown::storage_bytes`. Snapshots of container
+
+            repositories taken before #7602 counted each tag at its image size.'
     RepositoryStorageBreakdown:
       type: object
       description: Current per-repository storage breakdown.
@@ -38484,6 +38547,13 @@ components:
         storage_bytes:
           type: integer
           format: int64
+          description: 'Stored bytes without the proxy cache: `hosted_bytes + oci_bytes` of
+
+            `repository_usage_ledger`, so that this and `proxy_storage_bytes` add up
+
+            to the repository''s share of the dashboard total. An image is counted by
+
+            its stored layers, not once per tag (#7602).'
     RepositoryStorageStatsResponse:
       type: object
       description: 'Deduplicated storage-accounting response for a single repository (#2056).
@@ -38804,6 +38874,21 @@ components:
             at all, and this flag is the deliberate, audited way to restore it
 
             anyway. It never waives a checksum that is present and does not match.'
+        rebind_identities_by_name:
+          type: boolean
+          description: 'Give an archived user''s roles, group memberships and permissions to
+
+            the account that now holds the same username here, and their API
+
+            tokens when the email matches too; and an archived group''s members
+
+            and permissions to the group that now holds its name
+
+            (GHSA-mchp-g5mw-mfrx). Off by default: those rows are left out and
+
+            listed in `identity_rows_skipped`, because the account or group
+
+            holding a name today need not be the one it was archived for.'
         restore_artifacts:
           type:
           - boolean
@@ -38826,6 +38911,7 @@ components:
       - integrity_anchor
       - status
       - excluded
+      - identity_rows_skipped
       properties:
         artifacts_restored:
           type: integer
@@ -38843,6 +38929,17 @@ components:
             restore them (#5654): e.g. `webhook_deliveries`, `package_metadata`.
 
             See `docs/operations/backup-and-restore.md`.'
+        identity_rows_skipped:
+          type: array
+          items:
+            $ref: '#/components/schemas/RestoreSkippedRows'
+          description: 'Access-granting rows (API tokens, roles, group memberships,
+
+            permissions) left out because their user or group exists here only as
+
+            another row with the same name (GHSA-mchp-g5mw-mfrx). Not an error;
+
+            `rebind_identities_by_name` carries them.'
         integrity_anchor:
           type: string
           description: 'What the archive''s contents were checked against (#3373):
@@ -38860,6 +38957,30 @@ components:
 
             this, not just the HTTP code.'
         tables_restored:
+          type: array
+          items:
+            type: string
+    RestoreSkippedRows:
+      type: object
+      description: 'The rows of one table a restore left out, and the usernames and group
+
+        names they were archived under.'
+      required:
+      - table
+      - rows
+      - usernames
+      - groups
+      properties:
+        groups:
+          type: array
+          items:
+            type: string
+        rows:
+          type: integer
+          minimum: 0
+        table:
+          type: string
+        usernames:
           type: array
           items:
             type: string
@@ -41601,6 +41722,7 @@ components:
         total_users:
           type: integer
           format: int64
+          description: People. Service accounts are not counted (#7603).
     StorageState:
       type: string
       description: '`ok`, `warning` (at or above the warning threshold) or `exceeded` (at or
@@ -42207,6 +42329,7 @@ components:
         total_users:
           type: integer
           format: int64
+          description: People, as on the Users page. Service accounts are not counted (#7603).
         transfer_quota:
           $ref: '#/components/schemas/TransferQuotaStatus'
           description: This month's download transfer against `TRANSFER_QUOTA_BYTES`.
@@ -44506,6 +44629,11 @@ components:
           - string
           - 'null'
           format: uuid
+          description: 'Omit to keep the bound key, send `null` to unbind it, or send a key id
+
+            to bind that key. A key of a repository that is being deleted is refused
+
+            (409).'
     UpdateSyncPolicyPayload:
       type: object
       properties:
