@@ -27,7 +27,7 @@ info:
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
-  version: 1.13.10
+  version: 1.13.11
 servers:
 - url: /
   description: Current server
@@ -2373,7 +2373,7 @@ paths:
       operationId: get_alert_states
       responses:
         '200':
-          description: Current alert states
+          description: Current alert states of the services that are configured
           content:
             application/json:
               schema:
@@ -5046,7 +5046,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApprovalResponse'
         '403':
-          description: Admin access required
+          description: Admin access required, or no role on the source or target repository
           content:
             application/json:
               schema:
@@ -5808,8 +5808,9 @@ paths:
           content:
             text/plain: {}
         '307':
-          description: Redirect to frontend with exchange code, or to /callback?silent_denied=1 when a prompt=none probe found
-            no IdP session
+          description: Redirect to frontend with exchange code, to /callback?silent_denied=1 when a prompt=none probe found
+            no IdP session, or, for a request that accepts text/html, to /callback?error=<code> instead of the 400 or 401
+            (#7668)
         '400':
           description: Invalid callback parameters
           content:
@@ -11281,7 +11282,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/PromotionRuleResponse'
         '400':
-          description: Validation error
+          description: Validation error, or nothing can be promoted between the two repositories
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Repository not found
           content:
             application/json:
               schema:
@@ -11845,6 +11852,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GateResponse'
+        '400':
+          description: A limit is outside its range
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: Validation error
           content:
@@ -11942,6 +11955,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GateResponse'
+        '400':
+          description: A limit is outside its range
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Quality gate not found
           content:
@@ -13274,6 +13293,8 @@ paths:
       responses:
         '200':
           description: Artifact deleted
+        '400':
+          description: The path is a cached copy in a remote repository; invalidate the cache entry instead
         '401':
           description: Authentication required
         '403':
@@ -23091,6 +23112,13 @@ components:
             (`null` when unknown, e.g. anonymous uploads) so the versions UI can
 
             rely on the key being present.'
+        uploaded_by_username:
+          type:
+          - string
+          - 'null'
+          description: 'Username of [`uploaded_by`](Self::uploaded_by) (#7717), as on
+
+            [`ArtifactResponse`]. Always serialized; `null` when unknown.'
         version_label:
           type:
           - string
@@ -25148,6 +25176,7 @@ components:
       - medium_count
       - low_count
       - info_count
+      - suppressed_count
       - created_at
       properties:
         artifact_id:
@@ -25215,6 +25244,12 @@ components:
           format: date-time
         status:
           type: string
+        suppressed_count:
+          type: integer
+          format: int32
+          description: 'How many of `issues_count` are suppressed now. The other counts are
+
+            the result of the check and do not change when an issue is suppressed.'
     CheckStatus:
       type: object
       required:
@@ -31519,6 +31554,9 @@ components:
         period_start:
           type: string
           format: date
+          description: 'Start of the requested range, or the date of the oldest snapshot in it
+
+            when none is older: growth is then measured from that one (#7703).'
         storage_bytes_end:
           type: integer
           format: int64
@@ -38614,6 +38652,11 @@ components:
         artifact_count:
           type: integer
           format: int64
+          description: 'Stored artifacts without the proxy cache. The manifests a Remote
+
+            container repository caches also have `artifacts` rows; they count in
+
+            `proxy_artifact_count` only (#7697).'
         download_count:
           type: integer
           format: int64
@@ -43300,7 +43343,11 @@ components:
 
             per-artifact rows are created inside the spawned worker) and for
 
-            artifact-level triggers when no scanners are configured.
+            artifact-level triggers when no scanners are configured. When a scan of
+
+            the artifact is already running, `artifacts_queued` is 0 and these are
+
+            the running scan''s rows.
 
 
             Clients (and the release-gate test in artifact-keeper-test#58) should

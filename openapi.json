@@ -11,7 +11,7 @@
       "name": "MIT",
       "url": "https://opensource.org/licenses/MIT"
     },
-    "version": "1.13.10"
+    "version": "1.13.11"
   },
   "servers": [
     {
@@ -3700,7 +3700,7 @@
         "operationId": "get_alert_states",
         "responses": {
           "200": {
-            "description": "Current alert states",
+            "description": "Current alert states of the services that are configured",
             "content": {
               "application/json": {
                 "schema": {
@@ -7609,7 +7609,7 @@
             }
           },
           "403": {
-            "description": "Admin access required",
+            "description": "Admin access required, or no role on the source or target repository",
             "content": {
               "application/json": {
                 "schema": {
@@ -8772,7 +8772,7 @@
             }
           },
           "307": {
-            "description": "Redirect to frontend with exchange code, or to /callback?silent_denied=1 when a prompt=none probe found no IdP session"
+            "description": "Redirect to frontend with exchange code, to /callback?silent_denied=1 when a prompt=none probe found no IdP session, or, for a request that accepts text/html, to /callback?error=<code> instead of the 400 or 401 (#7668)"
           },
           "400": {
             "description": "Invalid callback parameters",
@@ -17371,7 +17371,17 @@
             }
           },
           "400": {
-            "description": "Validation error",
+            "description": "Validation error, or nothing can be promoted between the two repositories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Repository not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -18288,6 +18298,16 @@
               }
             }
           },
+          "400": {
+            "description": "A limit is outside its range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation error",
             "content": {
@@ -18445,6 +18465,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A limit is outside its range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -20340,6 +20370,9 @@
         "responses": {
           "200": {
             "description": "Artifact deleted"
+          },
+          "400": {
+            "description": "The path is a cached copy in a remote repository; invalidate the cache entry instead"
           },
           "401": {
             "description": "Authentication required"
@@ -34186,6 +34219,13 @@
             "format": "uuid",
             "description": "Id of the user that uploaded this revision (#2397). Always serialized\n(`null` when unknown, e.g. anonymous uploads) so the versions UI can\nrely on the key being present."
           },
+          "uploaded_by_username": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Username of [`uploaded_by`](Self::uploaded_by) (#7717), as on\n[`ArtifactResponse`]. Always serialized; `null` when unknown."
+          },
           "version_label": {
             "type": [
               "string",
@@ -36788,6 +36828,7 @@
           "medium_count",
           "low_count",
           "info_count",
+          "suppressed_count",
           "created_at"
         ],
         "properties": {
@@ -36881,6 +36922,11 @@
           },
           "status": {
             "type": "string"
+          },
+          "suppressed_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many of `issues_count` are suppressed now. The other counts are\nthe result of the check and do not change when an issue is suppressed."
           }
         }
       },
@@ -44201,7 +44247,8 @@
           },
           "period_start": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "Start of the requested range, or the date of the oldest snapshot in it\nwhen none is older: growth is then measured from that one (#7703)."
           },
           "storage_bytes_end": {
             "type": "integer",
@@ -52489,7 +52536,8 @@
         "properties": {
           "artifact_count": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "Stored artifacts without the proxy cache. The manifests a Remote\ncontainer repository caches also have `artifacts` rows; they count in\n`proxy_artifact_count` only (#7697)."
           },
           "download_count": {
             "type": "integer",
@@ -57592,7 +57640,7 @@
               "type": "string",
               "format": "uuid"
             },
-            "description": "Scan result IDs created (one per active scanner) when triggering an\nartifact-level scan. Empty for repository-level scans (where the\nper-artifact rows are created inside the spawned worker) and for\nartifact-level triggers when no scanners are configured.\n\nClients (and the release-gate test in artifact-keeper-test#58) should\npoll `GET /api/v1/security/scans/{id}` against these IDs rather than\nguessing the most-recent scan from `GET /artifacts/{id}/scans`."
+            "description": "Scan result IDs created (one per active scanner) when triggering an\nartifact-level scan. Empty for repository-level scans (where the\nper-artifact rows are created inside the spawned worker) and for\nartifact-level triggers when no scanners are configured. When a scan of\nthe artifact is already running, `artifacts_queued` is 0 and these are\nthe running scan's rows.\n\nClients (and the release-gate test in artifact-keeper-test#58) should\npoll `GET /api/v1/security/scans/{id}` against these IDs rather than\nguessing the most-recent scan from `GET /artifacts/{id}/scans`."
           }
         }
       },
