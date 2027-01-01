@@ -27,7 +27,7 @@ info:
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
-  version: 1.13.8
+  version: 1.13.9
 servers:
 - url: /
   description: Current server
@@ -6107,7 +6107,7 @@ paths:
       - auth
       summary: 'Disable TOTP for the authenticated user (requires an interactive sign-in
 
-        session, the password and a current TOTP code)'
+        session, a current TOTP code, and the password if the account has one)'
       operationId: disable_totp
       requestBody:
         content:
@@ -11462,6 +11462,8 @@ paths:
     post:
       tags:
       - promotion
+      description: 'Reject a staged artifact. The rejection applies to the bytes the artifact holds: every promotion of them
+        is refused until other content is uploaded in their place, unless an administrator promotes them with `skip_policy_check`.'
       operationId: reject_artifact
       parameters:
       - name: key
@@ -14827,9 +14829,10 @@ paths:
       description: 'Replace the full member set of a virtual repository. This is a full-set replace, not a partial update:
         the request body is the complete desired member list. Any existing member that is not present in the body is removed.
         Members present in the body are inserted if missing, or have their priority updated if already present. An empty `members`
-        array removes every member. Warning: sending a partial list in order to reorder priorities will delete the members
-        omitted from that list, so clients must always send the complete member list. These semantics were introduced in PR
-        #2795 (issue #2785) and ratified in issue #2899.'
+        array removes every member. A member that the caller cannot see is not in the list the caller is shown, so it is kept,
+        in its place among the others, and the priorities after it move up where they leave no room for it. Warning: sending
+        a partial list in order to reorder priorities will delete the members omitted from that list, so clients must always
+        send the complete member list. These semantics were introduced in PR #2795 (issue #2785) and ratified in issue #2899.'
       operationId: update_virtual_members
       parameters:
       - name: key
@@ -14859,6 +14862,8 @@ paths:
           description: Insufficient permissions
         '404':
           description: Repository not found
+        '409':
+          description: A listed member the caller may not attach was removed by someone else meanwhile
       security:
       - bearer_auth: []
     post:
@@ -20146,6 +20151,58 @@ paths:
           description: User not found
       security:
       - bearer_auth: []
+    patch:
+      tags:
+      - users
+      summary: Change the authenticated caller's own display name.
+      description: 'The email address is not accepted here: it is unique across all accounts and
+
+        nothing verifies a new one, so a user could claim the address of somebody
+
+        else, whose first SSO sign-in would then fail. An administrator changes it
+
+        with `PATCH /users/{id}`.
+
+
+        Accepts only an interactive sign-in session, so no API token gains a write
+
+        it did not have. Refused for an account of an identity provider, whose next
+
+        sign-in would overwrite the name.'
+      operationId: update_current_user_profile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+        required: true
+      responses:
+        '200':
+          description: The updated user record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserResponse'
+        '400':
+          description: Unknown field, invalid display name, or an account managed by an identity provider
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not an interactive sign-in session (API token or other credential)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - bearer_auth: []
   /api/v1/users/me/password:
     post:
       tags:
@@ -20694,6 +20751,52 @@ paths:
           description: API token revoked successfully
         '403':
           description: Cannot revoke other users' tokens, or the presenting token may revoke only itself
+      security:
+      - bearer_auth: []
+  /api/v1/users/{id}/totp/reset:
+    post:
+      tags:
+      - users
+      summary: Turn off two-factor authentication for another user (admin only)
+      description: 'For a user who lost the authenticator and the backup codes. Removes the
+
+        secret and the backup codes and ends the user''s sessions; the user can enrol
+
+        again after the next sign-in. Accepts only an interactive sign-in session:
+
+        together with a password reset this takes over an account, so an API token
+
+        must not be enough.'
+      operationId: reset_user_totp
+      parameters:
+      - name: id
+        in: path
+        description: User ID
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Two-factor authentication turned off for the user
+        '400':
+          description: Own account, or TOTP is not enabled for the user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not an administrator, or not an interactive sign-in session (API token or other credential)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - bearer_auth: []
   /api/v1/webhooks:
@@ -22412,6 +22515,7 @@ components:
       - artifact_id
       - passed
       - violations
+      - warnings
       properties:
         artifact_id:
           type: string
@@ -22422,6 +22526,13 @@ components:
           type: array
           items:
             type: string
+        warnings:
+          type: array
+          items:
+            type: string
+          description: 'What the rule asks for and could not be checked, such as the license of
+
+            an artifact for which none is known. Does not fail the rule.'
     ArtifactFilterSchema:
       type: object
       properties:
@@ -28585,6 +28696,9 @@ components:
             non-ASCII character is refused either way. On update, a config that
 
             leaves out `ascii_lookalikes` keeps the rule''s stored value.'
+        enabled:
+          type: boolean
+          description: '`false` stores the rule without applying it until it is enabled.'
         package_pattern:
           type: string
           description: 'Only meaningful for `rule_type = "pattern"`; defaults to `*` so typed
@@ -35857,7 +35971,9 @@ components:
           - 'null'
           description: 'Null when the caller cannot read the target repository, for which it
 
-            was evaluated.'
+            was evaluated. On a rejection, `rejected_checksum_sha256` names the
+
+            content that was rejected.'
         promoted_by:
           type:
           - string
@@ -42687,13 +42803,15 @@ components:
     TotpDisableRequest:
       type: object
       required:
-      - password
       - code
       properties:
         code:
           type: string
         password:
           type: string
+          description: 'The account password. Required for every account that has one; ignored
+
+            for an account without a local password (SSO), which may leave it out.'
     TotpEnableResponse:
       type: object
       required:
@@ -43530,6 +43648,9 @@ components:
           type:
           - string
           - 'null'
+          description: 'Omit the description or a threshold to keep the stored value, send
+
+            `null` to remove it (#7681).'
         enforce_on_download:
           type:
           - boolean
@@ -43879,6 +44000,20 @@ components:
           type:
           - boolean
           - 'null'
+    UpdateProfileRequest:
+      type: object
+      description: 'What a user may change on their own record (#7666). Unknown fields are
+
+        refused (400) rather than dropped, so a client that sends `email` or
+
+        `is_admin` learns that it was not applied.'
+      required:
+      - display_name
+      properties:
+        display_name:
+          type: string
+          description: New display name, at most 255 characters. A blank one removes it.
+      additionalProperties: false
     UpdateProjectRequest:
       type: object
       properties:
@@ -44472,6 +44607,9 @@ components:
           type:
           - string
           - 'null'
+          description: 'Omit a criterion to keep the stored value, send `null` to remove it
+
+            (#7690).'
         min_health_score:
           type:
           - integer
@@ -44768,6 +44906,11 @@ components:
         removes every member.
 
 
+        A member the caller cannot see is the exception (#7693): the member list
+
+        does not show it to them, so leaving it out does not remove it.
+
+
         WARNING: sending a partial list to reorder priorities deletes the omitted
 
         members. Clients must always send the full member list.'
@@ -44778,7 +44921,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VirtualMemberPriority'
-          description: The complete desired member set. Members not listed here are removed.
+          description: 'The complete desired member set. Members not listed here are removed,
+
+            except those the caller cannot see, which are kept.'
     UpsertLicensePolicyRequest:
       type: object
       required:
