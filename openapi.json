@@ -11,7 +11,7 @@
       "name": "MIT",
       "url": "https://opensource.org/licenses/MIT"
     },
-    "version": "1.13.9"
+    "version": "1.13.10"
   },
   "servers": [
     {
@@ -29598,6 +29598,9 @@
               }
             }
           },
+          "400": {
+            "description": "Validation error"
+          },
           "500": {
             "description": "Internal server error"
           }
@@ -29690,6 +29693,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Validation error"
           },
           "404": {
             "description": "Sync policy not found"

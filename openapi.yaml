@@ -27,7 +27,7 @@ info:
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
-  version: 1.13.9
+  version: 1.13.10
 servers:
 - url: /
   description: Current server
@@ -19470,6 +19470,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PreviewResultResponse'
+        '400':
+          description: Validation error
         '500':
           description: Internal server error
       security:
@@ -19527,6 +19529,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SyncPolicyResponse'
+        '400':
+          description: Validation error
         '404':
           description: Sync policy not found
         '409':
